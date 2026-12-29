@@ -454,5 +454,42 @@ async function refresh(force=false){
 $("refresh").addEventListener("click",()=>refresh());
 initLocations();refresh();
 </script>
+<script>
+(function () {
+    if (window.parent === window) return;
+    const main = document.querySelector("main");
+    if (!main) return;
+
+    let lastHeight = 0;
+    let pending = 0;
+    function sendHeight(force = false) {
+        const height = Math.ceil(main.getBoundingClientRect().height);
+        if (!Number.isFinite(height) || height <= 0) return;
+        if (!force && height === lastHeight) return;
+        lastHeight = height;
+        // Only a non-sensitive numeric layout measurement is sent.
+        window.parent.postMessage({type: "weather-resize", height}, "*");
+    }
+    function scheduleHeight() {
+        if (pending) return;
+        pending = window.requestAnimationFrame(function () {
+            pending = 0;
+            sendHeight();
+        });
+    }
+    window.addEventListener("message", function (event) {
+        if (event.source !== window.parent) return;
+        if (event.data?.type !== "weather-resize-request") return;
+        sendHeight(true);
+    });
+    if (typeof ResizeObserver !== "undefined") {
+        const observer = new ResizeObserver(scheduleHeight);
+        observer.observe(main);
+    }
+    window.addEventListener("resize", scheduleHeight);
+    window.addEventListener("load", function () { sendHeight(true); });
+    sendHeight(true);
+})();
+</script>
 </body>
 </html>
